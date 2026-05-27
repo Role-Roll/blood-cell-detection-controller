@@ -79,15 +79,30 @@ void parsePythonMessage(String msg) {
   if (wIndex >= 0) wbcCount = msg.substring(wIndex + 2).toInt();
   if (pIndex >= 0) plateletCount = msg.substring(pIndex + 2).toInt();
   if (rIndex >= 0) reviewFlag = msg.substring(rIndex + 7).toInt();
+}
 
-  setLeds(
-    normalCount > 0,
-    sickleCount > 0,
-    wbcCount > 0,
-    plateletCount > 0,
-    reviewFlag > 0,
-    true
-  );
+void showThresholdGauge(int rawThr) {
+  byte pattern = 0;
+
+  // rawThr: 0~1023
+  // 6 LED gauge
+  // 가변저항이 끝까지 1023까지 안 올라가는 경우가 많아서 기준을 약간 낮게 잡음
+  int level = 0;
+
+  if (rawThr >= 80)  level = 1;
+  if (rawThr >= 220) level = 2;
+  if (rawThr >= 360) level = 3;
+  if (rawThr >= 500) level = 4;
+  if (rawThr >= 640) level = 5;
+  if (rawThr >= 780) level = 6;
+
+  level = constrain(level, 0, 6);
+
+  for (int i = 0; i < level; i++) {
+    pattern |= ledBits[i];
+  }
+
+  write595(pattern);
 }
 
 void setup() {
@@ -124,6 +139,8 @@ void loop() {
   int blur = map(rawBlur, 0, 1023, 0, 15);
 
   int mode = digitalRead(modePin) == LOW ? 1 : 0;
+
+  showThresholdGauge(rawThr);
 
   // Send control values to Python every 100ms
   if (millis() - lastSend > 100) {
